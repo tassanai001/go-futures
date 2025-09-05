@@ -60,6 +60,21 @@ func TestService_ShortHappyPath(t *testing.T) {
     }
 }
 
+func TestService_BuySellAccepted(t *testing.T) {
+    svc := newSvc()
+    // BUY should be normalized to LONG
+    resp := svc.PlaceBracketOrder(context.Background(), types.OrderRequest{
+        Symbol: "BTCUSDT", Side: types.Side("BUY"), EntryPrice: 100, StopLoss: 99, TakeProfit: 102,
+    })
+    if !resp.Accepted { t.Fatalf("BUY should be accepted: %v", resp.Reason) }
+
+    // SELL should be normalized to SHORT
+    resp = svc.PlaceBracketOrder(context.Background(), types.OrderRequest{
+        Symbol: "BTCUSDT", Side: types.Side("SELL"), EntryPrice: 100, StopLoss: 101, TakeProfit: 98,
+    })
+    if !resp.Accepted { t.Fatalf("SELL should be accepted: %v", resp.Reason) }
+}
+
 func TestReject_WrongRelation(t *testing.T) {
     svc := newSvc()
     // LONG but TP below entry

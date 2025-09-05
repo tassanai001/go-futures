@@ -180,8 +180,8 @@
         </label>
         <label>Side
           <select id="side">
-            <option>LONG</option>
-            <option>SHORT</option>
+            <option>BUY</option>
+            <option>SELL</option>
           </select>
         </label>
         <label>Entry Price
@@ -198,6 +198,7 @@
       <div class="info-bar">
         <span>Risk/Reward: <b id="rr">–</b></span>
         <span>Status: <b id="rel">–</b></span>
+        <span>Binance Side: <b id="bside">–</b></span>
       </div>
 
       <button type="submit" class="order-button">Send Order</button>
@@ -226,6 +227,7 @@
         document.getElementById('rr').textContent = '–';
         relationEl.textContent = '–';
         relationEl.className = '';
+        document.getElementById('bside').textContent = side === 'LONG' ? 'BUY' : (side === 'SHORT' ? 'SELL' : '–');
         return;
       }
 
@@ -234,16 +236,17 @@
       const rr = risk > 0 ? (reward / risk) : 0;
       document.getElementById('rr').textContent = rr.toFixed(2);
 
-      const isLongValid = side === 'LONG' && sl < e && e < tp;
-      const isShortValid = side === 'SHORT' && tp < e && e < sl;
+      const isBuyValid = side === 'BUY' && sl < e && e < tp;
+      const isSellValid = side === 'SELL' && tp < e && e < sl;
 
-      if (isLongValid || isShortValid) {
+      if (isBuyValid || isSellValid) {
         relationEl.textContent = 'Valid';
         relationEl.className = 'text-success';
       } else {
         relationEl.textContent = 'Invalid';
         relationEl.className = 'text-danger';
       }
+      document.getElementById('bside').textContent = side;
     }
 
     async function submitForm(ev) {
@@ -253,7 +256,8 @@
       const entry_price = parseFloat(document.getElementById('entry').value);
       const stop_loss = parseFloat(document.getElementById('sl').value);
       const take_profit = parseFloat(document.getElementById('tp').value);
-      const summary = `${symbol} ${side}\nEntry: ${entry_price}\nStop: ${stop_loss}\nProfit: ${take_profit}\nR:R: ${document.getElementById('rr').textContent}`;
+      const bside = document.getElementById('bside').textContent || side;
+      const summary = `${symbol} ${bside}\nEntry: ${entry_price}\nStop: ${stop_loss}\nProfit: ${take_profit}\nR:R: ${document.getElementById('rr').textContent}`;
 
       if (!confirm('Confirm Order:\n\n' + summary)) return;
 

@@ -64,43 +64,43 @@ func (c *restClient) doPublic(path string, q url.Values, out any) error {
     return json.NewDecoder(resp.Body).Decode(out)
 }
 
-func (c *restClient) doSigned(method, path string, q url.Values, form url.Values, out any) error {
-    if q == nil {
-        q = url.Values{}
+func (c *restClient) doSigned(method, path string, params url.Values, out any) error {
+    // Build query params to sign (even for GET without external params)
+    q := url.Values{}
+    for k, vs := range params {
+        for _, v := range vs { q.Add(k, v) }
     }
-    q.Set("timestamp", strconv.FormatInt(time.Now().UnixMilli(), 10))
-    q.Set("recvWindow", "5000")
-    sig := c.sign(q)
-    q.Set("signature", sig)
+    if q.Get("timestamp") == "" {
+        q.Set("timestamp", strconv.FormatInt(time.Now().UnixMilli(), 10))
+    }
+    if q.Get("recvWindow") == "" {
+        q.Set("recvWindow", "5000")
+    }
+    payload := q.Encode()
+    sig := hmacSha256Hex(c.secret, payload)
+    // Final URL: baseURL + path + "?" + payload + "&signature=" + signature
+    u := c.baseURL + path + "?" + payload + "&signature=" + sig
 
-    u := c.baseURL + path + "?" + q.Encode()
-    var body io.Reader
-    if form != nil {
-        body = strings.NewReader(form.Encode())
-    }
-    req, _ := http.NewRequest(method, u, body)
+    req, _ := http.NewRequest(method, u, nil) // no body for GET; we also keep query-only for POST here
     req.Header.Set("X-MBX-APIKEY", c.key)
-    if form != nil {
-        req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-    }
     resp, err := c.httpc.Do(req)
-    if err != nil {
-        return err
-    }
+    if err != nil { return err }
     defer resp.Body.Close()
     if resp.StatusCode/100 != 2 {
         var berr struct{ Code int `json:"code"`; Msg string `json:"msg"` }
         b, _ := io.ReadAll(resp.Body)
         _ = json.Unmarshal(b, &berr)
-        if berr.Code != 0 {
-            return fmt.Errorf("binance error %d: %s", berr.Code, berr.Msg)
-        }
+        if berr.Code != 0 { return fmt.Errorf("binance error %d: %s", berr.Code, berr.Msg) }
         return fmt.Errorf("binance %s %s failed: %s", method, path, strings.TrimSpace(string(b)))
     }
-    if out != nil {
-        return json.NewDecoder(resp.Body).Decode(out)
-    }
+    if out != nil { return json.NewDecoder(resp.Body).Decode(out) }
     return nil
+}
+
+func hmacSha256Hex(secret, payload string) string {
+    mac := hmac.New(sha256.New, []byte(secret))
+    mac.Write([]byte(payload))
+    return hex.EncodeToString(mac.Sum(nil))
 }
 
 // ExchangeInfo parsing
@@ -180,7 +180,7 @@ func (c *restClient) GetUSDTBalance() (float64, error) {
         Balance          string `json:"balance"`
         AvailableBalance string `json:"availableBalance"`
     }
-    if err := c.doSigned(http.MethodGet, "/fapi/v2/balance", nil, nil, &arr); err != nil {
+    if err := c.doSigned(http.MethodGet, "/fapi/v2/balance", nil, &arr); err != nil {
         return 0, err
     }
     for _, it := range arr {
@@ -196,12 +196,12 @@ func (c *restClient) GetUSDTBalance() (float64, error) {
 
 func (c *restClient) EnsureLeverage(symbol string, leverage int) error {
     q := url.Values{"symbol": []string{symbol}, "leverage": []string{strconv.Itoa(leverage)}}
-    return c.doSigned(http.MethodPost, "/fapi/v1/leverage", q, nil, nil)
+    return c.doSigned(http.MethodPost, "/fapi/v1/leverage", q, nil)
 }
 
 func (c *restClient) EnsureIsolated(symbol string) error {
     q := url.Values{"symbol": []string{symbol}, "marginType": []string{"ISOLATED"}}
-    err := c.doSigned(http.MethodPost, "/fapi/v1/marginType", q, nil, nil)
+    err := c.doSigned(http.MethodPost, "/fapi/v1/marginType", q, nil)
     if err != nil {
         // tolerate already-isolated errors
         if strings.Contains(err.Error(), "No need to change margin type") || strings.Contains(err.Error(), "-4046") || strings.Contains(err.Error(), "-4097") {
@@ -219,7 +219,7 @@ func (c *restClient) PlaceMarketOrder(symbol string, side string, qty float64) (
         "quantity": []string{trimFloat(qty)},
     }
     var out struct{ OrderId int64 `json:"orderId"` }
-    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, nil, &out); err != nil {
+    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, &out); err != nil {
         return "", err
     }
     return strconv.FormatInt(out.OrderId, 10), nil
@@ -236,7 +236,7 @@ func (c *restClient) PlaceStopMarket(symbol string, side string, qty float64, st
         "quantity":   []string{trimFloat(qty)},
     }
     var out struct{ OrderId int64 `json:"orderId"` }
-    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, nil, &out); err != nil {
+    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, &out); err != nil {
         return "", err
     }
     return strconv.FormatInt(out.OrderId, 10), nil
@@ -253,7 +253,7 @@ func (c *restClient) PlaceTakeProfitMarket(symbol string, side string, qty float
         "quantity":   []string{trimFloat(qty)},
     }
     var out struct{ OrderId int64 `json:"orderId"` }
-    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, nil, &out); err != nil {
+    if err := c.doSigned(http.MethodPost, "/fapi/v1/order", q, &out); err != nil {
         return "", err
     }
     return strconv.FormatInt(out.OrderId, 10), nil
@@ -267,4 +267,3 @@ func trimFloat(f float64) string {
     }
     return s
 }
-
