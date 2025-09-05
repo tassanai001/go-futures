@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Futures Order MVP</title>
+  <style>
+    body{font-family:system-ui, sans-serif; max-width:720px; margin:20px auto; padding:0 12px}
+    label{display:block; margin-top:10px}
+    input, select{width:100%; padding:8px; margin-top:4px}
+    button{margin-top:14px; padding:10px 14px}
+    .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .card{border:1px solid #ddd; padding:12px; border-radius:8px}
+    .muted{color:#666; font-size:0.9em}
+  </style>
+  <script>
+    const API_BASE = '';
+    function computeRR(){
+      const e = parseFloat(document.getElementById('entry').value);
+      const sl = parseFloat(document.getElementById('sl').value);
+      const tp = parseFloat(document.getElementById('tp').value);
+      const side = document.getElementById('side').value;
+      if(!e||!sl||!tp) { document.getElementById('rr').textContent='–'; return; }
+      const numer = Math.abs(tp - e);
+      const denom = Math.abs(e - sl);
+      const rr = denom>0 ? (numer/denom) : 0;
+      document.getElementById('rr').textContent = rr.toFixed(2);
+      const ok = (side==='LONG') ? (sl<e && e<tp) : (tp<e && e<sl);
+      document.getElementById('rel').textContent = ok? 'OK' : 'Invalid';
+    }
+    async function submitForm(ev){
+      ev.preventDefault();
+      const symbol = document.getElementById('symbol').value;
+      const side = document.getElementById('side').value;
+      const entry_price = parseFloat(document.getElementById('entry').value);
+      const stop_loss = parseFloat(document.getElementById('sl').value);
+      const take_profit = parseFloat(document.getElementById('tp').value);
+      const summary = `${symbol} ${side}\nEntry ${entry_price} | SL ${stop_loss} | TP ${take_profit}\nR:R ${document.getElementById('rr').textContent}`;
+      if(!confirm('Send order?\n\n'+summary)) return;
+      const resp = await fetch(API_BASE + '/order', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({symbol, side, entry_price, stop_loss, take_profit})
+      });
+      const json = await resp.json().catch(()=>({accepted:false, reason:'invalid response'}));
+      alert(json.accepted ? '✅ Accepted\n'+JSON.stringify(json, null, 2) : '❌ Rejected: '+json.reason);
+    }
+    window.addEventListener('DOMContentLoaded', ()=>{
+      ['entry','sl','tp','side'].forEach(id=>document.getElementById(id).addEventListener('input', computeRR));
+      computeRR();
+    });
+  </script>
+  </head>
+  <body>
+    <h1>Lean Binance Futures Order</h1>
+    <form class="card" onsubmit="submitForm(event)">
+      <div class="row">
+        <label>Symbol<select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option></select></label>
+        <label>Side<select id="side"><option>LONG</option><option>SHORT</option></select></label>
+      </div>
+      <div class="row">
+        <label>Entry Price<input id="entry" type="number" step="any" required></label>
+        <label>Stop Loss<input id="sl" type="number" step="any" required></label>
+      </div>
+      <label>Take Profit<input id="tp" type="number" step="any" required></label>
+      <div class="muted">R:R: <span id="rr">–</span> | Relation: <span id="rel">–</span></div>
+      <button type="submit">Send Order</button>
+    </form>
+  </body>
+  </html>
+
