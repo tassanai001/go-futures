@@ -1,70 +1,296 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Futures Order MVP</title>
+  <title>Futures Order Form</title>
   <style>
-    body{font-family:system-ui, sans-serif; max-width:720px; margin:20px auto; padding:0 12px}
-    label{display:block; margin-top:10px}
-    input, select{width:100%; padding:8px; margin-top:4px}
-    button{margin-top:14px; padding:10px 14px}
-    .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
-    .card{border:1px solid #ddd; padding:12px; border-radius:8px}
-    .muted{color:#666; font-size:0.9em}
+    /* 1. Modern CSS Reset & Variables */
+    :root {
+      --bg-color: #f8f9fa;
+      --card-bg-color: #ffffff;
+      --text-color: #212529;
+      --muted-text-color: #6c757d;
+      --border-color: #dee2e6;
+      --primary-color: #0d6efd;
+      --primary-hover-color: #0b5ed7;
+      --success-color: #198754;
+      --danger-color: #dc3545;
+
+      --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+      --border-radius: 8px;
+      --transition-speed: 0.2s;
+    }
+
+    [data-theme="dark"] {
+      --bg-color: #121212;
+      --card-bg-color: #1e1e1e;
+      --text-color: #e9e9e9;
+      --muted-text-color: #a0a0a0;
+      --border-color: #444;
+      --primary-color: #2a9d8f;
+      --primary-hover-color: #26897c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      transition: background-color var(--transition-speed), color var(--transition-speed);
+    }
+
+    /* 2. Form & Layout Styling */
+    .container {
+        width: 100%;
+        max-width: 500px;
+    }
+
+    .theme-toggle {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: var(--card-bg-color);
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        border-radius: var(--border-radius);
+        cursor: pointer;
+        font-size: 14px;
+        transition: all var(--transition-speed);
+    }
+    .theme-toggle:hover {
+        opacity: 0.8;
+    }
+
+    h1 {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .card {
+      background-color: var(--card-bg-color);
+      border: 1px solid var(--border-color);
+      padding: 24px;
+      border-radius: var(--border-radius);
+      box-shadow: var(--card-shadow);
+      transition: all var(--transition-speed);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+
+    /* 3. Input & Control Styling */
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9em;
+      font-weight: 500;
+      color: var(--muted-text-color);
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-size: 1em;
+      transition: all var(--transition-speed);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 25%, transparent);
+    }
+
+    .order-button {
+      width: 100%;
+      padding: 12px 16px;
+      margin-top: 20px;
+      border: none;
+      border-radius: 6px;
+      background-color: var(--primary-color);
+      color: white;
+      font-size: 1em;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color var(--transition-speed);
+    }
+
+    .order-button:hover {
+      background-color: var(--primary-hover-color);
+    }
+
+    .info-bar {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 16px;
+        padding: 10px;
+        background-color: color-mix(in srgb, var(--border-color) 30%, transparent);
+        border-radius: 6px;
+        font-size: 0.9em;
+        color: var(--muted-text-color);
+    }
+
+    /* Helper classes for dynamic status */
+    .text-success { color: var(--success-color) !important; font-weight: bold; }
+    .text-danger { color: var(--danger-color) !important; font-weight: bold; }
+
+    /* 4. Responsive Design */
+    @media (max-width: 480px) {
+      .form-grid {
+        grid-template-columns: 1fr; /* Stack on small screens */
+      }
+    }
+
   </style>
+</head>
+<body>
+  <div class="container">
+    <button class="theme-toggle" id="theme-toggle-btn">Toggle Theme</button>
+    <h1>Lean Futures Order</h1>
+
+    <form class="card" onsubmit="submitForm(event)">
+      <div class="form-grid">
+        <label>Symbol
+          <select id="symbol">
+            <option>BTCUSDT</option>
+            <option>ETHUSDT</option>
+            <option>SOLUSDT</option>
+          </select>
+        </label>
+        <label>Side
+          <select id="side">
+            <option>LONG</option>
+            <option>SHORT</option>
+          </select>
+        </label>
+        <label>Entry Price
+          <input id="entry" type="number" step="any" required placeholder="e.g., 70000">
+        </label>
+        <label>Stop Loss
+          <input id="sl" type="number" step="any" required placeholder="e.g., 69500">
+        </label>
+        <label class="full-width">Take Profit
+          <input id="tp" type="number" step="any" required placeholder="e.g., 71500">
+        </label>
+      </div>
+
+      <div class="info-bar">
+        <span>Risk/Reward: <b id="rr">–</b></span>
+        <span>Status: <b id="rel">–</b></span>
+      </div>
+
+      <button type="submit" class="order-button">Send Order</button>
+    </form>
+    <p class="info-bar" style="margin-top:10px; font-size:0.85em;">
+      API: <code id="api-base"></code> — override with <code>?api=https://host:port</code>
+    </p>
+  </div>
+
   <script>
-    const API_BASE = '';
-    function computeRR(){
+    const API_BASE = (() => {
+      const qs = new URLSearchParams(location.search).get('api');
+      const injected = window.API_BASE || '';
+      const base = (qs || injected || '').trim();
+      return base.endsWith('/') ? base.slice(0, -1) : base;
+    })();
+    const relationEl = document.getElementById('rel');
+
+    function computeRR() {
       const e = parseFloat(document.getElementById('entry').value);
       const sl = parseFloat(document.getElementById('sl').value);
       const tp = parseFloat(document.getElementById('tp').value);
       const side = document.getElementById('side').value;
-      if(!e||!sl||!tp) { document.getElementById('rr').textContent='–'; return; }
-      const numer = Math.abs(tp - e);
-      const denom = Math.abs(e - sl);
-      const rr = denom>0 ? (numer/denom) : 0;
+
+      if (!e || !sl || !tp) {
+        document.getElementById('rr').textContent = '–';
+        relationEl.textContent = '–';
+        relationEl.className = '';
+        return;
+      }
+
+      const risk = Math.abs(e - sl);
+      const reward = Math.abs(tp - e);
+      const rr = risk > 0 ? (reward / risk) : 0;
       document.getElementById('rr').textContent = rr.toFixed(2);
-      const ok = (side==='LONG') ? (sl<e && e<tp) : (tp<e && e<sl);
-      document.getElementById('rel').textContent = ok? 'OK' : 'Invalid';
+
+      const isLongValid = side === 'LONG' && sl < e && e < tp;
+      const isShortValid = side === 'SHORT' && tp < e && e < sl;
+
+      if (isLongValid || isShortValid) {
+        relationEl.textContent = 'Valid';
+        relationEl.className = 'text-success';
+      } else {
+        relationEl.textContent = 'Invalid';
+        relationEl.className = 'text-danger';
+      }
     }
-    async function submitForm(ev){
+
+    async function submitForm(ev) {
       ev.preventDefault();
       const symbol = document.getElementById('symbol').value;
       const side = document.getElementById('side').value;
       const entry_price = parseFloat(document.getElementById('entry').value);
       const stop_loss = parseFloat(document.getElementById('sl').value);
       const take_profit = parseFloat(document.getElementById('tp').value);
-      const summary = `${symbol} ${side}\nEntry ${entry_price} | SL ${stop_loss} | TP ${take_profit}\nR:R ${document.getElementById('rr').textContent}`;
-      if(!confirm('Send order?\n\n'+summary)) return;
-      const resp = await fetch(API_BASE + '/order', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({symbol, side, entry_price, stop_loss, take_profit})
-      });
-      const json = await resp.json().catch(()=>({accepted:false, reason:'invalid response'}));
-      alert(json.accepted ? '✅ Accepted\n'+JSON.stringify(json, null, 2) : '❌ Rejected: '+json.reason);
+      const summary = `${symbol} ${side}\nEntry: ${entry_price}\nStop: ${stop_loss}\nProfit: ${take_profit}\nR:R: ${document.getElementById('rr').textContent}`;
+
+      if (!confirm('Confirm Order:\n\n' + summary)) return;
+
+      try {
+        const resp = await fetch((API_BASE || '') + '/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, side, entry_price, stop_loss, take_profit })
+        });
+        const json = await resp.json();
+        alert(json.accepted ? `✅ Accepted\n${JSON.stringify(json, null, 2)}` : `❌ Rejected: ${json.reason}`);
+      } catch (error) {
+        alert(`❌ Network or API Error: ${error.message}`);
+      }
     }
-    window.addEventListener('DOMContentLoaded', ()=>{
-      ['entry','sl','tp','side'].forEach(id=>document.getElementById(id).addEventListener('input', computeRR));
+
+    // Dark Mode Toggle Logic
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const currentTheme = localStorage.getItem('theme');
+
+    if (currentTheme) {
+        document.documentElement.setAttribute('data-theme', currentTheme);
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+        const newTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+    });
+
+    // Event Listeners
+    window.addEventListener('DOMContentLoaded', () => {
+      ['entry', 'sl', 'tp', 'side'].forEach(id => document.getElementById(id).addEventListener('input', computeRR));
       computeRR();
+      const apiEl = document.getElementById('api-base');
+      if (apiEl) apiEl.textContent = API_BASE || '(same-origin)';
     });
   </script>
-  </head>
-  <body>
-    <h1>Lean Binance Futures Order</h1>
-    <form class="card" onsubmit="submitForm(event)">
-      <div class="row">
-        <label>Symbol<select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option></select></label>
-        <label>Side<select id="side"><option>LONG</option><option>SHORT</option></select></label>
-      </div>
-      <div class="row">
-        <label>Entry Price<input id="entry" type="number" step="any" required></label>
-        <label>Stop Loss<input id="sl" type="number" step="any" required></label>
-      </div>
-      <label>Take Profit<input id="tp" type="number" step="any" required></label>
-      <div class="muted">R:R: <span id="rr">–</span> | Relation: <span id="rel">–</span></div>
-      <button type="submit">Send Order</button>
-    </form>
-  </body>
-  </html>
-
+</body>
+</html>

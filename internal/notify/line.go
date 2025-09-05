@@ -1,10 +1,10 @@
 package notify
 
 import (
+    "bytes"
+    "encoding/json"
     "log"
     "net/http"
-    "net/url"
-    "strings"
     "time"
 )
 
@@ -13,31 +13,47 @@ type Notifier interface {
     Failure(text string)
 }
 
-type lineNotifier struct {
-    token string
-    httpc *http.Client
+// messagingNotifier uses LINE Messaging API push endpoint.
+// It requires a Channel Access Token and a target ID (user/group/room).
+type messagingNotifier struct {
+    accessToken string
+    to          string
+    httpc       *http.Client
 }
 
-func NewLineNotifier(token string) Notifier {
-    return &lineNotifier{token: token, httpc: &http.Client{Timeout: 5 * time.Second}}
+// NewLineMessaging creates a notifier that pushes messages to LINE via the Messaging API.
+// If accessToken or to is empty, it becomes a no-op that logs locally.
+func NewLineMessaging(accessToken, to string) Notifier {
+    return &messagingNotifier{
+        accessToken: accessToken,
+        to:          to,
+        httpc:       &http.Client{Timeout: 5 * time.Second},
+    }
 }
 
-func (l *lineNotifier) post(text string) {
-    if l.token == "" {
-        log.Printf("LINE: %s", text)
+func (l *messagingNotifier) post(text string) {
+    if l.accessToken == "" || l.to == "" {
+        log.Printf("LINE (noop): %s", text)
         return
     }
-    form := url.Values{"message": []string{text}}
-    req, _ := http.NewRequest(http.MethodPost, "https://notify-api.line.me/api/notify", strings.NewReader(form.Encode()))
-    req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-    req.Header.Set("Authorization", "Bearer "+l.token)
+    payload := map[string]any{
+        "to": l.to,
+        "messages": []map[string]string{{"type": "text", "text": text}},
+    }
+    body, _ := json.Marshal(payload)
+    req, _ := http.NewRequest(http.MethodPost, "https://api.line.me/v2/bot/message/push", bytes.NewReader(body))
+    req.Header.Set("Authorization", "Bearer "+l.accessToken)
+    req.Header.Set("Content-Type", "application/json")
     resp, err := l.httpc.Do(req)
     if err != nil {
-        log.Printf("LINE error: %v", err)
+        log.Printf("LINE push error: %v", err)
         return
     }
     _ = resp.Body.Close()
+    if resp.StatusCode/100 != 2 {
+        log.Printf("LINE push failed: status=%d", resp.StatusCode)
+    }
 }
 
-func (l *lineNotifier) Success(text string) { l.post(text) }
-func (l *lineNotifier) Failure(text string) { l.post(text) }
+func (l *messagingNotifier) Success(text string) { l.post(text) }
+func (l *messagingNotifier) Failure(text string) { l.post(text) }

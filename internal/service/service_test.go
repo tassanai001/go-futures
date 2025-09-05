@@ -110,7 +110,7 @@ func TestReject_SymbolNotAllowed(t *testing.T) {
         DefaultLeverage: 5, RiskPctPerTrade: 1.0, MinRR: 1.2, MinSLDistancePct: 0.0005,
     }
     client := fakeClient{info: binance.ExchangeInfo{TickSize: 0.1, StepSize: 0.001, MinNotional: 5}, mark: 2000, bal: 10000}
-    svc := svc.New(cfg, client, notify.NewLineNotifier(""))
+    svc := svc.New(cfg, client, notify.NewLineMessaging("", ""))
     resp := svc.PlaceBracketOrder(context.Background(), types.OrderRequest{Symbol: "BTCUSDT", Side: types.SideLong, EntryPrice: 100, StopLoss: 95, TakeProfit: 110})
     if resp.Accepted {
         t.Fatal("expected reject for symbol not allowed")

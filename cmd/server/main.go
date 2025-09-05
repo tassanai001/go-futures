@@ -132,7 +132,10 @@ func main() {
         )
     }
 
-    notifier := notify.NewLineNotifier(os.Getenv("LINE_NOTIFY_TOKEN"))
+    notifier := notify.NewLineMessaging(
+        os.Getenv("LINE_CHANNEL_ACCESS_TOKEN"),
+        os.Getenv("LINE_TO"), // userId, groupId, or roomId
+    )
 
     svc := service.New(service.Config{
         AllowedSymbols:   cfg.AllowedSymbols,
